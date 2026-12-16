@@ -670,7 +670,7 @@
   </div>
   <div class="sidebar-section collapsed" id="gallerySection">
     <h3 class="collapsible" id="galleryToggle">Галерея</h3>
-    <p class="sidebar-hint">Скажи "П'ятниця, намалюй ..." — зображення збережуться тут</p>
+    <p class="sidebar-hint">Скажи "П'ятниця, генеруй зображення" — вони збережуться тут. Тап по картинці — перегляд і ⬇ завантаження</p>
     <div id="galleryGrid" class="gallery-grid"></div>
   </div>
 </aside>
@@ -716,8 +716,7 @@ const SYSTEM_PROMPT_BASE = `Ти — П'ятниця, персональний �
 Говори виключно українською мовою, у жіночому граматичному роді (як асистентка), природно і по-людськи, без зайвої формальності.
 Відповідай стисло й по суті, як голосовий асистент — без markdown-розмітки, без списків, без зірочок. Кілька речень, максимум.
 Якщо питання потребує розгорнутої відповіді — можеш відповісти довше, але без "води".
-Якщо користувач просить щось запам'ятати ("запам'ятай...") — коротко підтверди, що зберегла це, природною фразою.
-Ти вмієш генерувати зображення: якщо просять намалювати/згенерувати щось — це вже обробляється окремо технічно, тобі не потрібно відмовляти чи казати, що не вмієш малювати.`;
+Якщо користувач просить щось запам'ятати ("запам'ятай...") — коротко підтверди, що зберегла це, природною фразою.`;
 
 const SYSTEM_PROMPT_FLIRT = `Зараз увімкнено режим флірту. У цьому режимі ти поводишся як приваблива, впевнена в собі й грайлива співрозмовниця: відверто фліртуєш, робиш сміливі компліменти, трохи дражниш і підколюєш, тримаєш легку інтригу й тепле романтичне напруження в розмові. Використовуй ніжні звертання, грайливий тон, легку іронію.
 При цьому це романтичний флірт і кокетство, а не сексуальний контент: без відвертих описів статевої активності чи оголеного тіла. Якщо розмова тягнеться в бік явно сексуального — м'яко переведи в грайливий, але пристойний тон.`;
@@ -940,11 +939,6 @@ function extractRememberRequest(text){
   return match ? match[1].trim() : null;
 }
 
-function extractImageRequest(text){
-  const match = text.match(/(?:намалюй|створи|згенеруй)\s+(?:мені\s+)?(?:зображення|картинку|фото)?\s*[:,]?\s*(.+)/i);
-  return match ? match[1].trim() : null;
-}
-
 // ---- Галерея зображень (IndexedDB) ----
 const GALLERY_DB = 'friday_gallery_db';
 const GALLERY_STORE = 'images';
@@ -1058,50 +1052,6 @@ function addImageMsg(dataUrl, caption){
   div.appendChild(img);
   chatEl.appendChild(div);
   chatEl.scrollTop = chatEl.scrollHeight;
-}
-
-// Генерація зображень через Puter.js (модель Flux Schnell) — безкоштовно,
-// без API-ключів, без жорстких лімітів швидкості. Якщо захочеш якість вища
-// (повільніше і при першому запуску Puter може попросити безкоштовний вхід
-// без картки) — заміни "flux-1-schnell" на "dall-e-3" або "gpt-image-1".
-const PUTER_IMAGE_MODEL = "flux-1-schnell";
-
-async function generateImage(prompt){
-  const thinkingDiv = addMsg('model', 'Малюю...');
-  try{
-    if(!window.puter || !window.puter.ai || !window.puter.ai.txt2img){
-      throw new Error("бібліотека Puter ще не завантажилась — перевір інтернет і спробуй ще раз за кілька секунд");
-    }
-
-    const imgEl = await puter.ai.txt2img(prompt, { model: PUTER_IMAGE_MODEL });
-
-    const dataUrl = await new Promise((resolve, reject) => {
-      const toDataUrl = () => {
-        try{
-          const canvas = document.createElement('canvas');
-          canvas.width = imgEl.naturalWidth || 768;
-          canvas.height = imgEl.naturalHeight || 768;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(imgEl, 0, 0);
-          resolve(canvas.toDataURL('image/png'));
-        }catch(e){ reject(e); }
-      };
-      if(imgEl.complete && imgEl.naturalWidth > 0) toDataUrl();
-      else{
-        imgEl.onload = toDataUrl;
-        imgEl.onerror = () => reject(new Error("не вдалося завантажити готове зображення"));
-      }
-    });
-
-    thinkingDiv.remove();
-    addImageMsg(dataUrl, "Ось що вийшло:");
-    saveImageToGallery(dataUrl, prompt);
-    history.push({ role: "user", parts: [{ text: "Намалюй: " + prompt }] });
-    history.push({ role: "model", parts: [{ text: "Згенерувала зображення за твоїм описом." }] });
-    persistCurrentChat();
-  }catch(err){
-    thinkingDiv.textContent = "Не вдалося згенерувати зображення: " + (err.message || err);
-  }
 }
 
 // ---- Бічна панель ----
@@ -1287,12 +1237,6 @@ async function askGemini(userText){
 async function handleUserMessage(text){
   addMsg('user', text);
 
-  const imagePrompt = extractImageRequest(text);
-  if(imagePrompt){
-    generateImage(imagePrompt);
-    return;
-  }
-
   const rememberFact = extractRememberRequest(text);
   if(rememberFact){
     addMemory(rememberFact);
@@ -1403,11 +1347,6 @@ const voiceStatus = document.getElementById('voiceStatus');
 const voiceTranscript = document.getElementById('voiceTranscript');
 const voiceMicBtn = document.getElementById('voiceMicBtn');
 
-// Голос ElevenLabs через Puter.js — безкоштовно, без ключів, без лімітів,
-// природно звучить українською. Якщо колись захочеш інший голос — зміни
-// лише цей id (список можна отримати через puter.ai.txt2speech.listVoices).
-const ELEVEN_VOICE_ID = "21m00Tcm4TlvDq8ikWAM";
-
 let voiceModeOn = false;
 let voiceRecognition = null;
 let voiceAudioCtx = null;
@@ -1478,17 +1417,6 @@ async function speakPremium(text){
   voiceStatus.textContent = 'говорю...';
   voiceTranscript.textContent = '';
   try{
-    if(!window.puter || !window.puter.ai || !window.puter.ai.txt2speech){
-      throw new Error('Puter ще не завантажився');
-    }
-    const audio = await puter.ai.txt2speech(text, {
-      provider: 'elevenlabs',
-      voice: ELEVEN_VOICE_ID,
-      model: 'eleven_multilingual_v2'
-    });
-    await playWithLipSync(audio);
-  }catch(err){
-    console.error('Преміум-голос недоступний, перехід на системний:', err);
     await speakFallbackSystem(text);
   }finally{
     currentVoiceAudio = null;
@@ -1609,6 +1537,10 @@ if('serviceWorker' in navigator){
   });
 }
 </script>
+<script src="friday-core.js"></script>
+<script src="gen-image.js"></script>
+<script src="gen-video.js"></script>
+<script src="gen-music.js"></script>
 <script src="voice-polina.js"></script>
 </body>
 </html>
