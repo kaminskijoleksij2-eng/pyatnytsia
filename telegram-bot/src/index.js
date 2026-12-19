@@ -273,7 +273,8 @@ async function syncApi(request, env, url) {
 // ---------- Gemini ----------
 async function gemini(env, contents, system) {
   if (!env.GEMINI_API_KEY) throw new Error('Немає секрету GEMINI_API_KEY');
-  const models = [env.GEMINI_MODEL || 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+  const models = [env.GEMINI_MODEL || 'gemini-3.5-flash-lite'];
+  if (env.GEMINI_FALLBACK_MODEL) models.push(env.GEMINI_FALLBACK_MODEL);
   let lastMsg = '';
   for (const model of models) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
@@ -290,7 +291,7 @@ async function gemini(env, contents, system) {
       throw new Error('порожня відповідь від Gemini');
     }
     lastMsg = (data.error && data.error.message) || ('Gemini ' + r.status);
-    if (r.status === 429 || r.status >= 500) continue; // пробуємо запасну модель
+    if (r.status === 429 || r.status === 404 || r.status >= 500 || /no longer available/i.test(lastMsg)) continue; // пробуємо запасну модель
     throw new Error(lastMsg);
   }
   throw new Error('Ліміт Gemini на зараз вичерпано. ' + lastMsg);
