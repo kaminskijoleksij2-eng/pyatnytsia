@@ -11,7 +11,7 @@ binding = "AI"
 binding = "FRIDAY_KV"
 id = "99fa8cc08ee24625bb5fce7caa56bea6"
 [vars]
-GEMINI_MODEL = "gemini-2.5-flash"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
 # Необов'язково: адреса твого сайту, щоб лише він міг звертатися до API синхронізації
 # ALLOWED_ORIGIN = "https://ТВІЙ-ЛОГІН.github.io"
 
