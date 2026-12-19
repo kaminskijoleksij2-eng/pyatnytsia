@@ -1,1 +1,25 @@
+name = "friday-telegram"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
 
+# Генерація зображень (Workers AI, безкоштовна добова квота)
+[ai]
+binding = "AI"
+
+# Пам'ять і історія розмов. ID створи в Cloudflare: Storage & Databases → KV → Create
+[[kv_namespaces]]
+binding = "FRIDAY_KV"
+id = "ВСТАВ_СЮДИ_ID_KV"
+
+[vars]
+GEMINI_MODEL = "gemini-2.5-flash"
+# Необов'язково: адреса твого сайту, щоб лише він міг звертатися до API синхронізації
+# ALLOWED_ORIGIN = "https://ТВІЙ-ЛОГІН.github.io"
+
+# СЕКРЕТИ (НЕ пиши їх у цей файл!) додаються в Cloudflare:
+# Worker → Settings → Variables and Secrets → Add (тип Secret):
+#   TELEGRAM_BOT_TOKEN  — токен від @BotFather
+#   GEMINI_API_KEY      — ключ Google AI Studio
+#   WEBHOOK_SECRET      — довільний пароль (латиниця/цифри/_/-), ним захищено вебхук і /setup
+#   OWNER_ID            — твій Telegram ID (бот сам скаже його після /start)
+#   SYNC_KEY            — довгий випадковий ключ (30+ символів) для синхронізації із застосунком
