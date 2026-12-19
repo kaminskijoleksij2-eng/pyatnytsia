@@ -9,8 +9,7 @@ binding = "AI"
 # Пам'ять і історія розмов. ID створи в Cloudflare: Storage & Databases → KV → Create
 [[kv_namespaces]]
 binding = "FRIDAY_KV"
-id = 99fa8cc08ee24625bb5fce7caa56bea6
-
+id = "99fa8cc08ee24625bb5fce7caa56bea6"
 [vars]
 GEMINI_MODEL = "gemini-2.5-flash"
 # Необов'язково: адреса твого сайту, щоб лише він міг звертатися до API синхронізації
